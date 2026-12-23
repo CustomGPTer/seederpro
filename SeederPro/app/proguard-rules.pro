@@ -1,0 +1,12 @@
+# Unused code is removed, but nothing is renamed, so the published app can be compared with this source.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+-keep class net.zetetic.database.** { *; }
+-keep class org.libtorrent4j.** { *; }
+-keepclassmembers class * { native <methods>; }
+-dontwarn org.libtorrent4j.**
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class uk.jj.seederpro.**$$serializer { *; }
+-keepclassmembers class uk.jj.seederpro.** { *** Companion; }
+-keepclasseswithmembers class uk.jj.seederpro.** { kotlinx.serialization.KSerializer serializer(...); }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

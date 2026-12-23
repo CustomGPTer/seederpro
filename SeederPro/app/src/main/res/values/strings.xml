@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Seeder Pro</string>
+    <string name="tile_label">Seeding</string>
+    <string name="widget_desc">Seeding status and quick pause</string>
+</resources>

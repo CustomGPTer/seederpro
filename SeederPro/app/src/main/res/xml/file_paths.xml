@@ -1,0 +1,4 @@
+<paths>
+    <!-- only files decrypted for sharing or uploading; cleared when the app locks or starts -->
+    <cache-path name="share" path="share/" />
+</paths>
