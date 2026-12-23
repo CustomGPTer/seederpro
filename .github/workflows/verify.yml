@@ -36,5 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Compare
         run: |
+          # always the newest checking script, whichever release is being checked
+          git fetch -q --depth 1 origin main && git show FETCH_HEAD:.github/verify_apk.py > "$RUNNER_TEMP/verify_apk.py"
           sha256sum published/*.apk
-          python3 .github/verify_apk.py published/*.apk SeederPro/app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 "$RUNNER_TEMP/verify_apk.py" published/*.apk SeederPro/app/build/outputs/apk/release/app-release-unsigned.apk

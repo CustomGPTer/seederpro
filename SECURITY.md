@@ -50,7 +50,7 @@ File lists use `sha256sum` format and are signed with Ed25519 in minisign's form
 
 ## Check the APK matches this code
 
-Every release is checked: the **Verify release** workflow builds Seeder Pro from this source and compares every file inside the published APK with its own build. The only files allowed to differ are the signature files, which only the original signing key can make. You can run the same check yourself with `.github/verify_apk.py`.
+Every release is checked: the **Verify release** workflow builds Seeder Pro from this source and compares every file inside the published APK with its own build. The only files allowed to differ are the signature files, which only the original signing key can make. You can run the same check yourself with `.github/verify_apk.py`. Two small files of start-up hints (`assets/dexopt/baseline.prof` and `.profm`) are stored compressed, and the same hints compress differently on different computers, so for those the unpacked contents are compared.
 
 The torrent engine (libtorrent4j) and SQLCipher come as published libraries from Maven Central, at the versions in `SeederPro/app/build.gradle.kts`.
 
