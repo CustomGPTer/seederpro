@@ -8,6 +8,17 @@
 
 <p align="center"><img src="screens/seederpro-1.webp" width="220" alt="Seeder Pro home screen"> <img src="screens/seederpro-2.webp" width="220" alt="Seeder Pro finding personal details before sharing"> <img src="screens/seederpro-3.webp" width="220" alt="One torrent in Seeder Pro, marked safe to stop"></p>
 
+## Security and privacy at a glance
+
+- **Always encrypted.** Your torrents, listings, logins, statistics and settings are in one library encrypted with AES-256 (SQLCipher), whether you set a lock or not.
+- **Useless if it's copied.** The key is sealed by your phone, so a library file taken off the phone can't be opened.
+- **PIN or password.** Optional, and it protects the key itself with Argon2id, not just the screen. Wrong guesses mean longer and longer waits, with an optional erase after 10, and fingerprint or face unlock.
+- **No key in memory while locked.** When the app locks, the library is closed and its key is wiped. Seeding carries on with only what it needs.
+- **Checked before you share.** Location, names and serial numbers are found in common photo, video, PDF and Office files, and cleaned from a private copy. Your originals are never changed.
+- **Nothing added to your torrents.** They don't carry the app's name or the time you made them, unless you switch that on.
+- **VPN lock.** Optional. If the VPN drops, nothing goes out another way.
+- **Checked, not claimed.** No adverts, no trackers, no analytics, no account. The [X-ray on torusapps.com](https://torusapps.com/seederpro/) lists every permission, every release is checked against this code, and [SECURITY.md](SECURITY.md) says what is protected and what isn't.
+
 ## Open source
 
 Seeder Pro is free and open source under the [GNU GPL version 3](LICENSE), with the additional terms in [NOTICE](NOTICE). Anyone can read the code, check what it does and build it themselves.
@@ -30,16 +41,6 @@ python3 ../.github/verify_apk.py SeederPro.apk app/build/outputs/apk/release/app
 ```
 
 Without a `keystore.properties` file the build is left unsigned. The last line compares your build with an APK downloaded from torusapps.com or the Releases page.
-
-## Security and privacy at a glance
-
-- **Always encrypted.** Torrents, listings, logins, statistics and settings are in one library encrypted with SQLCipher (AES-256), whether you set a lock or not.
-- **Key sealed by your phone.** If the library file is copied off the phone, it can't be opened.
-- **PIN or password.** Optional, and it locks the key itself with Argon2id, with growing waits after wrong guesses, an optional erase after 10, and fingerprint or face unlock.
-- **No key in memory while locked.** When the app locks, the library is closed and its key is wiped. Seeding carries on with only what it needs.
-- **Checked before you share.** Location, names and serial numbers are found in common photo, video, PDF and Office files, and cleaned from a private copy.
-- **VPN lock.** Optional. If the VPN drops, nothing goes out another way.
-- **Checked, not claimed.** No adverts, no trackers, no analytics, no account. See the [X-ray on torusapps.com](https://torusapps.com/seederpro/).
 
 ## About Seeder Pro
 
