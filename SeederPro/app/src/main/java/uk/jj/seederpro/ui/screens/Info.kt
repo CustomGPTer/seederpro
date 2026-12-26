@@ -354,7 +354,7 @@ fun BackupScreen(nav: NavHostController) {
         if (uri == null) return@rememberLauncherForActivityResult
         busy = "Saving your backup"
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { Backup.write(it, pass.toCharArray(), Store.state.value, Store::torrentBytes, Store::image, Store::proof) } } }
+            val ok = withContext(Dispatchers.IO) { var opened = false; runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { opened = true; Backup.write(it, pass.toCharArray(), Store.state.value, Store::torrentBytes, Store::image, Store::proof) } }.onFailure { removeFailed(ctx, uri, opened) } }
             busy = null; snack.showSnackbar(if (ok.isSuccess) "Backup saved. Keep the passphrase safe: nobody can open it without it." else "Couldn't save the backup. ${ok.exceptionOrNull()?.message.orEmpty()}")
             if (ok.isSuccess) { pass = ""; pass2 = "" }
         }

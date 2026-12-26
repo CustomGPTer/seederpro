@@ -103,7 +103,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applySecure()
-        if (savedInstanceState == null) handle(intent)
+        // Opened from recent apps, Android hands over the last request again, which has been dealt with.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handle(intent)
         setContent {
             val st by Store.state.collectAsState()
             val phase by Store.phase.collectAsState()

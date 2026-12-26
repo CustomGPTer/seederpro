@@ -48,7 +48,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -254,12 +256,22 @@ private fun fillLogin(control: WebControl, site: Site, acc: uk.jj.seederpro.data
 
 data class Probe(val login: Boolean, val captcha: Boolean, val fileInput: Boolean, val pending: Boolean, val error: Boolean, val url: String)
 
-class WebControl { var view: WebView? = null }
+class WebControl {
+    var view: WebView? = null
+    internal var restart: () -> Unit = {}
+    /** Loads the page again, in a new page view if the last one stopped working. */
+    fun again() { val v = view; if (v != null) v.reload() else restart() }
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SiteWeb(url: String, control: WebControl, onProgress: (Float) -> Unit, onProbe: (Probe) -> Unit, onError: (String?) -> Unit, files: (Array<String>) -> Array<Uri>?, modifier: Modifier = Modifier) {
-    AndroidView(modifier = modifier, factory = { ctx ->
+    var round by remember { mutableIntStateOf(0) }
+    var stopped by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(url) }
+    control.restart = { if (stopped) { round++; stopped = false } }
+    // A page view that has stopped working can't be used again, so it is taken off the screen until Try again.
+    if (!stopped) key(round) { AndroidView(modifier = modifier, factory = { ctx ->
         WebView(ctx).apply {
             control.view = this
             settings.javaScriptEnabled = true
@@ -292,6 +304,15 @@ fun SiteWeb(url: String, control: WebControl, onProgress: (Float) -> Unit, onPro
                         }
                     }
                 }
+                /** Without this, Android closes the whole app when a web page crashes, and seeding stops with it. */
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    view.url?.takeIf { it.startsWith("http") }?.let { page = it }
+                    if (control.view === view) control.view = null
+                    stopped = true
+                    onProgress(1f)
+                    onError("The page stopped working and was closed. Seeder Pro is still running.")
+                    return true
+                }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame) onError(error.description?.toString() ?: "The page didn't load")
                 }
@@ -302,9 +323,9 @@ fun SiteWeb(url: String, control: WebControl, onProgress: (Float) -> Unit, onPro
                     cb.onReceiveValue(files(params.acceptTypes ?: emptyArray())); return true
                 }
             }
-            loadUrl(url)
+            loadUrl(page)
         }
-    }, onRelease = { it.stopLoading(); it.destroy(); control.view = null })
+    }, onRelease = { it.stopLoading(); it.destroy(); if (control.view === it) control.view = null }) }
 }
 
 @Composable
@@ -381,7 +402,7 @@ fun AssistedBrowserScreen(nav: NavHostController, subId: String) {
                     Gap(6)
                     Text(e + if (site.blockedInUk) "\n\nUK internet providers block this site by court order. It may need a VPN." else "", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
                     Gap(16)
-                    TextButton(onClick = { error = null; control.view?.reload() }) { Text("Try again") }
+                    TextButton(onClick = { error = null; control.again() }) { Text("Try again") }
                 }
             }
         }

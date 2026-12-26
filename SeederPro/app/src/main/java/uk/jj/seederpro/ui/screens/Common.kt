@@ -83,9 +83,24 @@ fun openUrl(ctx: Context, url: String) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/** Shortens a name to fit a file: Android allows 255 bytes, and a letter can take up to four. */
+fun shortName(name: String, bytes: Int): String {
+    var n = name
+    while (n.toByteArray(Charsets.UTF_8).size > bytes) n = n.dropLast(if (n.last().isLowSurrogate()) 2 else 1)
+    return n.trimEnd().ifEmpty { "item" }
+}
+
+/** Removes a file that a failed save left behind, empty or cut short. A file that couldn't be opened and still has something in it is left alone. */
+fun removeFailed(ctx: Context, uri: Uri, opened: Boolean) {
+    runCatching {
+        val empty = opened || ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize == 0L } == true
+        if (empty) android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri)
+    }
+}
+
 fun torrentUri(ctx: Context, rec: TorrentRecord): Uri {
     val share = File(ctx.cacheDir, "share").apply { mkdirs() }
-    val f = File(share, PathResolver.safeName(rec.name) + ".torrent")
+    val f = File(share, shortName(PathResolver.safeName(rec.name), 200) + ".torrent")
     f.writeBytes(Store.torrentBytes(rec.id) ?: ByteArray(0))
     return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
 }

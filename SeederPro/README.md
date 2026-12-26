@@ -1,4 +1,4 @@
-# Seeder Pro 1.0.0
+# Seeder Pro 1.0.1
 
 Developed by Jonathan Jackson © 2026 · [torusapps.com](https://torusapps.com/seederpro/)
 
