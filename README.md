@@ -17,6 +17,7 @@
 - **Checked before you share.** Location, names and serial numbers are found in common photo, video, PDF and Office files, and cleaned from a private copy. Your originals are never changed.
 - **Nothing added to your torrents.** They don't carry the app's name or the time you made them, unless you switch that on.
 - **VPN lock.** Optional. If the VPN drops, nothing goes out another way.
+- **Safe to pass on.** Links, QR codes and exports leave out your private tracker keys, and secure trackers are always checked.
 - **Checked, not claimed.** No adverts, no trackers, no analytics, no account. The [X-ray on torusapps.com](https://torusapps.com/seederpro/) lists every permission, every release is checked against this code, and [SECURITY.md](SECURITY.md) says what is protected and what isn't.
 
 ## Open source

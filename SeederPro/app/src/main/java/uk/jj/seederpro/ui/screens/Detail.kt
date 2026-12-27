@@ -92,6 +92,7 @@ import uk.jj.seederpro.ui.components.Stat
 import uk.jj.seederpro.ui.components.StatusPill
 import uk.jj.seederpro.ui.components.SwitchRow
 import uk.jj.seederpro.ui.theme.extra
+import uk.jj.seederpro.engine.TorrentLinks
 import java.io.File
 
 @Composable
@@ -195,16 +196,18 @@ fun TorrentDetailScreen(nav: NavHostController, id: String) {
             Card {
                 Text("Magnet link", style = MaterialTheme.typography.titleSmall)
                 Gap(6)
-                Text(t.magnet, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = extra.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                val shared = remember(t.magnet, t.privateTorrent) { TorrentLinks.shared(t) }
+                Text(shared.link, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = extra.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (shared.trimmed) { Gap(6); Text(TorrentLinks.KEY_NOTE, style = MaterialTheme.typography.bodySmall) }
                 Gap(12)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { copy(ctx, "Magnet link", t.magnet); scope.launch { snack.showSnackbar("Magnet link copied") } }) { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Copy") }
+                    FilledTonalButton(onClick = { copy(ctx, "Magnet link", shared.link); scope.launch { snack.showSnackbar("Magnet link copied") } }) { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Copy") }
                     FilledTonalButton(onClick = { showQr = true }) { Icon(Icons.Rounded.QrCode2, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("QR") }
                     FilledTonalButton(onClick = { shareMagnet(ctx, t) }) { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share") }
                 }
                 Gap(8)
                 SettingRow("Save .torrent file", "Choose where to keep a copy", Icons.Rounded.Download, onClick = { save.launch("${t.name}.torrent") })
-                SettingRow("Share .torrent file", null, Icons.Rounded.Share, onClick = { shareTorrent(ctx, t) })
+                SettingRow("Share .torrent file", if (shared.trimmed) "Holds your private tracker key. Only send it to that tracker's site." else null, Icons.Rounded.Share, onClick = { shareTorrent(ctx, t) })
                 if (t.proof) SettingRow("Share the release proof", "The signed file list, for people to check your files", Icons.Rounded.VerifiedUser, onClick = { shareProof(ctx, t) })
                 SettingRow("Open in a torrent app", "Let another app seed or download it", Icons.Rounded.OpenInNew, onClick = {
                     if (!openInTorrentApp(ctx, t)) scope.launch { snack.showSnackbar("No torrent app is installed.") }
@@ -317,9 +320,13 @@ fun TorrentDetailScreen(nav: NavHostController, id: String) {
         onDismissRequest = { showQr = false }, confirmButton = { TextButton(onClick = { showQr = false }) { Text("Done") } },
         title = { Text("Scan to download") },
         text = {
-            val bmp = remember(t.magnet) { qr(t.magnet) }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(12.dp)) {
-                Image(bmp.asImageBitmap(), "QR code of the magnet link", Modifier.fillMaxWidth().aspectRatio(1f))
+            val shared = remember(t.magnet, t.privateTorrent) { TorrentLinks.shared(t) }
+            val bmp = remember(shared.link) { qr(shared.link) }
+            Column {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(12.dp)) {
+                    Image(bmp.asImageBitmap(), "QR code of the magnet link", Modifier.fillMaxWidth().aspectRatio(1f))
+                }
+                if (shared.trimmed) { Gap(10); Text(TorrentLinks.KEY_NOTE, style = MaterialTheme.typography.bodySmall) }
             }
         },
     )

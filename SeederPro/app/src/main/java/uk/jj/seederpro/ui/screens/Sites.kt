@@ -90,6 +90,7 @@ import uk.jj.seederpro.ui.components.StatusPill
 import uk.jj.seederpro.ui.components.SwitchRow
 import uk.jj.seederpro.ui.components.TopBar
 import uk.jj.seederpro.ui.theme.extra
+import uk.jj.seederpro.engine.TorrentLinks
 import java.util.UUID
 
 @Composable
@@ -414,7 +415,7 @@ fun AssistedBrowserScreen(nav: NavHostController, subId: String) {
                 AssistChip({ copy(ctx, "Title", title); scope.launch { snack.showSnackbar("Title copied") } }, { Text("Copy title") })
                 AssistChip({ copy(ctx, "Description", Style.to(site.markup, desc)); scope.launch { snack.showSnackbar("Description copied") } }, { Text("Copy description") })
             }
-            t?.let { AssistChip({ copy(ctx, "Magnet", it.magnet); scope.launch { snack.showSnackbar("Magnet copied") } }, { Text("Copy magnet") }) }
+            t?.let { AssistChip({ val m = TorrentLinks.shared(it); copy(ctx, "Magnet", m.link); scope.launch { snack.showSnackbar(if (m.trimmed) "Magnet copied, without your private tracker key" else "Magnet copied") } }, { Text("Copy magnet") }) }
             AssistChip({ finishDialog = true }, { Text("Finish…") }, leadingIcon = { Icon(Icons.Rounded.Flag, null, Modifier.size(18.dp)) })
         }
     }

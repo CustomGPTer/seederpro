@@ -1,8 +1,8 @@
-# Seeder Pro 1.0.1
+# Seeder Pro 1.0.2
 
 Developed by Jonathan Jackson © 2026 · [torusapps.com](https://torusapps.com/seederpro/)
 
-Version code 1, application ID `uk.jj.seederpro`. Android 10 and later. The application ID and signing certificate must stay the same for updates to install.
+Version code 3, application ID `uk.jj.seederpro`. Android 10 and later. The application ID and signing certificate must stay the same for updates to install.
 
 ## Building
 
@@ -35,6 +35,7 @@ The tests run the real torrent engine on the computer (Linux x86_64). They cover
 | `service/` | Background services, seeding rules, alerts, widget and tile |
 | `check/` | Password strength meter |
 | `ui/` | Screens, tour and Help centre |
+| `native/` | How the torrent engine in `app/src/main/jniLibs` is built |
 
 ## Licences
 

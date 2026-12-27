@@ -70,6 +70,7 @@ import uk.jj.seederpro.ui.components.Gap
 import uk.jj.seederpro.ui.components.PrimaryButton
 import uk.jj.seederpro.ui.components.drawHexMark
 import uk.jj.seederpro.ui.theme.extra
+import uk.jj.seederpro.engine.TorrentLinks
 
 /** Torrents being made: one big ring for a single one, a list for several. The work carries on if this screen is left. */
 @Composable
@@ -161,17 +162,19 @@ private fun Done(r: TorrentRecord, j: Job, nav: NavHostController) {
             Text(if (r.seedHere) "Seeding from this phone now." else "Created only. Seed it on another device.", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
         }
         j.note?.let { Banner(it, 0) }
+        val shared = remember(r.magnet, r.privateTorrent) { TorrentLinks.shared(r) }
         Card {
             Text(r.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("${Fmt.bytes(r.totalSize)} · ${r.fileCount} file${if (r.fileCount == 1) "" else "s"} · ${r.numPieces} pieces", style = MaterialTheme.typography.bodySmall, color = extra.muted)
             Gap(12)
-            val bmp = remember(r.magnet) { runCatching { qr(r.magnet, 520) }.getOrNull() }
+            val bmp = remember(shared.link) { runCatching { qr(shared.link, 520) }.getOrNull() }
             if (bmp != null) Box(Modifier.fillMaxWidth(0.62f).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp)) { Image(bmp.asImageBitmap(), "QR code of the magnet link", Modifier.fillMaxWidth().aspectRatio(1f)) }
             Gap(12)
-            Text(r.magnet, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(shared.link, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (shared.trimmed) { Gap(6); Text(TorrentLinks.KEY_NOTE, style = MaterialTheme.typography.bodySmall) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            FilledTonalButton(onClick = { copy(ctx, "Magnet", r.magnet); scope.launch { snack.showSnackbar("Magnet link copied") } }, Modifier.weight(1f)) { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Copy") }
+            FilledTonalButton(onClick = { copy(ctx, "Magnet", shared.link); scope.launch { snack.showSnackbar("Magnet link copied") } }, Modifier.weight(1f)) { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Copy") }
             FilledTonalButton(onClick = { save.launch("${r.name}.torrent") }, Modifier.weight(1f)) { Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Save") }
             FilledTonalButton(onClick = { shareTorrent(ctx, r) }, Modifier.weight(1f)) { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share") }
         }

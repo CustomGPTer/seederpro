@@ -1,6 +1,6 @@
 # Seeder Pro security notes
 
-These notes describe Seeder Pro 1.0.1: what it protects, how, and what it can't protect.
+These notes describe Seeder Pro 1.0.2: what it protects, how, and what it can't protect.
 
 ## The library
 
@@ -32,6 +32,9 @@ New torrents don't contain the app's name or the time unless you switch that on.
 ## Network
 
 - BitTorrent is public. People sharing a torrent with you, its trackers and the DHT can see the internet address you use. Seeder Pro doesn't make you anonymous. A VPN changes the address they see.
+- **Trackers** in a torrent are each told about it, so people can find you. They see your internet address and which torrent it is. Private torrents are only announced to their own trackers, never on the DHT.
+- **Secure trackers** (`https://`) are checked against the certificate authorities Android trusts. The check can't be switched off, and a tracker that fails it is refused.
+- **Your private tracker key stays with you.** Private trackers put a member's own key in their address. Magnet links, QR codes, listings, exports and the release page leave those addresses out. The .torrent file you save or share yourself still holds the key, because the tracker needs it, and Seeder Pro says so. Encrypted backups hold it too, so restored torrents can seed.
 - **Seed only when a VPN is on** binds the app's connections to the VPN's network. If the VPN drops, they fail instead of going another way. How a VPN treats your traffic is up to its provider.
 - **Handing over to a computer** works over HTTPS only. A certificate the computer made itself has to be confirmed by its fingerprint once, and from then on only that exact one is accepted.
 - **Assisted publishing** opens the site's real page in a WebView with third-party cookies off and common advert and tracking hosts blocked. A saved login is only filled in on that site's own address.
@@ -52,7 +55,7 @@ File lists use `sha256sum` format and are signed with Ed25519 in minisign's form
 
 Every release is checked: the **Verify release** workflow builds Seeder Pro from this source and compares every file inside the published APK with its own build. The only files allowed to differ are the signature files, which only the original signing key can make. You can run the same check yourself with `.github/verify_apk.py`. Two small files of start-up hints (`assets/dexopt/baseline.prof` and `.profm`) are stored compressed, and the same hints compress differently on different computers, so for those the unpacked contents are compared.
 
-The torrent engine (libtorrent4j) and SQLCipher come as published libraries from Maven Central, at the versions in `SeederPro/app/build.gradle.kts`.
+SQLCipher and the Java half of the torrent engine (libtorrent4j) come as published libraries from Maven Central, at the versions in `SeederPro/app/build.gradle.kts`. The native half is included ready-built. It is libtorrent4j's own source and settings plus one small file, and [BUILD.md](SeederPro/native/BUILD.md) shows how to build it yourself.
 
 ## Reporting a problem
 

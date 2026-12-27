@@ -24,8 +24,8 @@ android {
         applicationId = "uk.jj.seederpro"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
@@ -66,10 +66,8 @@ android {
 
 dependencies {
     val lt = "2.1.0-39"
+    // Its native half is in src/main/jniLibs, built by native/build-engine.sh. Don't add libtorrent4j-android-* as well.
     implementation("org.libtorrent4j:libtorrent4j:$lt")
-    implementation("org.libtorrent4j:libtorrent4j-android-arm64:$lt")
-    implementation("org.libtorrent4j:libtorrent4j-android-arm:$lt")
-    implementation("org.libtorrent4j:libtorrent4j-android-x86_64:$lt")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")

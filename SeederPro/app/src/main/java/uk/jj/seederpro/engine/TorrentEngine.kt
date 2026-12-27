@@ -22,7 +22,6 @@ import org.libtorrent4j.SettingsPack
 import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
-import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.alerts.Alert
 import org.libtorrent4j.alerts.AddTorrentAlert
 import org.libtorrent4j.alerts.AlertType
@@ -61,6 +60,7 @@ data class Live(
     val history: List<Float> = emptyList(),
     val servedPieces: Map<Int, Long> = emptyMap(),
     val others: Int = -1,            // other people with a full copy, as far as can be seen; -1 = nobody has said yet
+    val met: Int = 0,                // those of them this phone has seen for itself
     val paused: Boolean = false,
 )
 
@@ -114,8 +114,9 @@ object TorrentEngine {
         val sm = SessionManager(false)
         sm.addListener(listener)
         val sp = buildSettings(settings, settings.uploadLimitKb, power)
+        com.torusapps.engine.TrustedRoots.start()
         val params = SessionParams(sp)
-        queued.clear(); resting.clear(); turns.clear(); addedAt.clear()
+        queued.clear(); resting.clear(); turns.clear(); addedAt.clear(); told.clear()
         sm.start(params)
         if (startPaused) sm.pause()
         session = sm
@@ -166,6 +167,8 @@ object TorrentEngine {
         sp.setInteger(settings_pack.int_types.num_optimistic_unchoke_slots.swigValue(), (power.slots / 5).coerceAtLeast(1))
         sp.setInteger(settings_pack.int_types.send_buffer_watermark.swigValue(), if (power >= Power.EXTRA) 3 shl 20 else if (power >= Power.FAST) 1 shl 20 else 500 shl 10)
         sp.seedingOutgoingConnections(true)
+        // each tracker in a torrent stands on its own, so every one is told, not just the first that answers
+        sp.setBoolean(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true)
         val pol = if (s.encryptionPreferred) settings_pack.enc_policy.pe_enabled.swigValue() else settings_pack.enc_policy.pe_disabled.swigValue()
         sp.setInteger(settings_pack.int_types.out_enc_policy.swigValue(), pol)
         sp.setInteger(settings_pack.int_types.in_enc_policy.swigValue(), pol)
@@ -233,14 +236,16 @@ object TorrentEngine {
         if (bytes == null) { problem(rec.id, "The saved .torrent is missing."); return }
         trouble(rec)?.let { problem(rec.id, it); return }
         runCatching {
-            val ti = TorrentInfo.bdecode(bytes)
+            val p = TorrentLinks.params(bytes)
             // Torrents made here skip the slow full check (pieces are verified as they are sent).
             // Torrents made elsewhere are fully checked first, in upload-only mode so nothing is ever downloaded.
             var flags = if (rec.needsCheck) TorrentFlags.UPLOAD_MODE else TorrentFlags.SEED_MODE
             if (rec.superSeed) flags = flags.or_(TorrentFlags.SUPER_SEEDING)
             addedAt[rec.id] = System.currentTimeMillis()
-            sm.download(ti, File(rec.savePath), null, null, null, flags)
-            java.lang.ref.Reference.reachabilityFence(ti)
+            p.savePath = File(rec.savePath).absolutePath
+            p.flags = p.flags.or_(flags)
+            sm.swig().async_add_torrent(p.swig())
+            java.lang.ref.Reference.reachabilityFence(p)
             persistedUpload[rec.id] = 0L
             wantRunning[rec.id] = true
             limits(rec)
@@ -303,7 +308,7 @@ object TorrentEngine {
     fun askSeeds(id: String) { runCatching { handle(id)?.scrapeTracker() } }
 
     fun remove(id: String) {
-        finished.remove(id); downloads.remove(id)
+        finished.remove(id); downloads.remove(id); told.remove(id)
         wantRunning.remove(id); queued.remove(id); resting.remove(id); turns.remove(id); addedAt.remove(id)
         val h = handle(id) ?: return
         persistUpload(id, runCatching { h.status().allTimeUpload() }.getOrDefault(0L))
@@ -397,6 +402,16 @@ object TorrentEngine {
         runCatching { handle(l.id)?.peerInfo()?.forEach { i -> downloads.getOrPut(l.id) { ConcurrentHashMap() }.getOrPut(key(i.ip())) { Progress() }.apply { part = i.progress(); blocks = 0 } } }
     }
 
+    /** Other full copies as the trackers count them, looked up now and then because it means asking the engine. */
+    private val told = ConcurrentHashMap<String, Int>()
+    private fun askTrackers() = _live.value.values.filter { it.swarmSeeds >= 0 && !it.paused }.forEach { l ->
+        val n = runCatching { handle(l.id)?.let { TorrentLinks.othersSeen(it) } }.getOrNull() ?: -1
+        if (n < 0) told.remove(l.id) else told[l.id] = n
+        // a quiet torrent sends no news of its own, so the figure is put in here
+        _live.update { m -> m[l.id]?.let { m + (l.id to it.copy(others = othersOf(n, it.met))) } ?: m }
+    }
+    private fun othersOf(told: Int, met: Int) = maxOf(told, met).let { if (told < 0 && it == 0) -1 else it }
+
     private const val SEEN_FOR = 60 * 60_000L
     private fun seenFull(id: String, now: Long): Int = finished[id]?.let { m -> m.entries.removeIf { now - it.value > SEEN_FOR }; m.size } ?: 0
 
@@ -425,11 +440,10 @@ object TorrentEngine {
             // all_time_upload counts file data only and, unlike total_upload, is not reset when the torrent is paused
             val sent = st.allTimeUpload()
             val running = !st.flags().and_(TorrentFlags.PAUSED).non_zero()
-            // trackers count this phone too once it has announced itself
-            val told = st.numComplete().let { if (it < 0) -1 else (it - (if (running) 1 else 0)).coerceAtLeast(0) }
-            val others = maxOf(told, st.numSeeds(), maxOf(st.listSeeds(), seenFull(id, now))).let { if (told < 0 && it == 0) -1 else it }
+            val met = maxOf(st.numSeeds(), st.listSeeds(), seenFull(id, now))
             map[id] = Live(
-                others = others,
+                others = othersOf(if (running) told[id] ?: -1 else -1, met),
+                met = met,
                 id = id,
                 uploadRate = st.uploadPayloadRate().toLong(),
                 peers = st.numPeers(),
@@ -477,7 +491,7 @@ object TorrentEngine {
                     history = sessionHistory.toList(), peersTotal = lv.values.sumOf { l -> l.peers },
                     unsavedTotal = lv.values.sumOf { l -> l.unsaved })
             }
-            if (++n % 15 == 0) { persistUploads(); lookAtDownloads(); countCopies(); enforceStopRules() }
+            if (++n % 15 == 0) { persistUploads(); lookAtDownloads(); askTrackers(); countCopies(); enforceStopRules() }
             delay(1000)
         }
     }

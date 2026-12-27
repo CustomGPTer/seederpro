@@ -23,6 +23,7 @@ import uk.jj.seederpro.engine.Fmt
 import uk.jj.seederpro.engine.MediaDetails
 import uk.jj.seederpro.engine.PathResolver
 import uk.jj.seederpro.engine.Proof
+import uk.jj.seederpro.engine.TorrentLinks
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -62,7 +63,7 @@ object Templates {
             .replace("{size}", Fmt.bytes(t.totalSize))
             .replace("{count}", t.fileCount.toString())
             .replace("{hash}", t.id)
-            .replace("{magnet}", t.magnet)
+            .replace("{magnet}", TorrentLinks.shared(t).link)
             .replace("{date}", SimpleDateFormat("d MMMM yyyy", Locale.UK).format(Date(t.createdAt)))
             .replace("{licence}", licence(t))
             .replace("{proof}", proof(t))

@@ -8,6 +8,7 @@ import uk.jj.seederpro.data.Listing
 import uk.jj.seederpro.data.Markup
 import uk.jj.seederpro.data.TorrentRecord
 import uk.jj.seederpro.engine.Fmt
+import uk.jj.seederpro.engine.TorrentLinks
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -33,17 +34,20 @@ object Exporter {
     /** Text cells that start like a formula are made safe, so a file name can't run anything in a spreadsheet. */
     private fun cell(s: String) = "\"" + (if (s.isNotEmpty() && s[0] in "=+-@\t") "'$s" else s).replace("\"", "\"\"") + "\""
 
+    /** Lists can be passed on, so they hold the same links other people are given. */
+    private fun link(t: TorrentRecord) = TorrentLinks.shared(t).link
+
     fun write(kind: Kind, out: OutputStream, list: List<TorrentRecord>) {
         val w = out.bufferedWriter()
         when (kind) {
-            Kind.MAGNETS -> list.forEach { w.write(it.magnet); w.write("\n") }
+            Kind.MAGNETS -> list.forEach { w.write(link(it)); w.write("\n") }
             Kind.SHEET -> {
                 w.write("\uFEFFName,Size (bytes),Files,Made,State,Shared (bytes),Ratio,Other full copies,Tags,Licence,Private,Hash,Magnet link\r\n")
-                list.forEach { t -> w.write(listOf(cell(t.name), t.totalSize, t.fileCount, cell(day(t.createdAt)), cell(t.state.name.lowercase()), t.uploadedBase, Fmt.ratio(t.uploadedBase, t.totalSize), if (t.otherCopies < 0) "" else t.otherCopies, cell(t.tags.joinToString("; ")), cell(t.licence.label), if (t.privateTorrent) "yes" else "no", t.id, cell(t.magnet)).joinToString(",") + "\r\n") }
+                list.forEach { t -> w.write(listOf(cell(t.name), t.totalSize, t.fileCount, cell(day(t.createdAt)), cell(t.state.name.lowercase()), t.uploadedBase, Fmt.ratio(t.uploadedBase, t.totalSize), if (t.otherCopies < 0) "" else t.otherCopies, cell(t.tags.joinToString("; ")), cell(t.licence.label), if (t.privateTorrent) "yes" else "no", t.id, cell(link(t))).joinToString(",") + "\r\n") }
             }
             Kind.PAGE -> {
                 w.write(head("My torrents") + "<h1>My torrents</h1><p class=m>${list.size} torrents, ${Fmt.bytes(list.sumOf { it.totalSize })}. Saved ${day(System.currentTimeMillis())}.</p><input id=q placeholder=\"Search\" oninput=\"var v=this.value.toLowerCase();document.querySelectorAll('.r').forEach(function(e){e.hidden=e.textContent.toLowerCase().indexOf(v)<0})\">")
-                list.forEach { t -> w.write("<div class=r><a href=\"${h(t.magnet)}\">${h(t.name)}</a><div class=m>${Fmt.bytes(t.totalSize)}, ${t.fileCount} files, made ${day(t.createdAt)}, shared ${Fmt.bytes(t.uploadedBase)}${if (t.tags.isEmpty()) "" else ", " + h(t.tags.joinToString(", "))}</div><div class=h>${t.id}</div></div>\n") }
+                list.forEach { t -> w.write("<div class=r><a href=\"${h(link(t))}\">${h(t.name)}</a><div class=m>${Fmt.bytes(t.totalSize)}, ${t.fileCount} files, made ${day(t.createdAt)}, shared ${Fmt.bytes(t.uploadedBase)}${if (t.tags.isEmpty()) "" else ", " + h(t.tags.joinToString(", "))}</div><div class=h>${t.id}</div></div>\n") }
                 w.write("</body></html>")
             }
         }
@@ -68,14 +72,14 @@ object Exporter {
         val base = address.trim().let { if (it.isEmpty() || it.endsWith("/")) it else "$it/" }
         val zip = ZipOutputStream(out)
         fun put(n: String, b: ByteArray) { zip.putNextEntry(ZipEntry(n)); zip.write(b); zip.closeEntry() }
-        val sorted = list.sortedByDescending { it.t.createdAt }
+        val sorted = list.map { it.copy(torrent = it.torrent?.let(TorrentLinks::publicCopy)) }.sortedByDescending { it.t.createdAt }
         val page = StringBuilder(head(title).replace("</head>", "<link rel=alternate type=\"application/rss+xml\" title=\"${h(title)}\" href=\"feed.xml\"></head>"))
         page.append("<h1>${h(title)}</h1><p class=m>${if (by.isBlank()) "" else "By ${h(by)}. "}${sorted.size} release${if (sorted.size == 1) "" else "s"}. <a href=\"feed.xml\">RSS feed</a></p>")
         sorted.forEach { r ->
             val t = r.t
             page.append("<section class=p id=\"${t.id}\"><h2>${h(r.listing?.title?.ifBlank { null } ?: t.name)}</h2><div class=m>${Fmt.bytes(t.totalSize)}, ${t.fileCount} file${if (t.fileCount == 1) "" else "s"}, ${day(t.createdAt)}${if (t.licence.url.isNotEmpty()) ", <a href=\"${t.licence.url}\">${h(t.licence.label)}</a>" else ""}</div>")
             r.listing?.description?.ifBlank { null }?.let { page.append("<div class=d>${Style.to(Markup.HTML, it)}</div>") }
-            page.append("<a class=g href=\"${h(t.magnet)}\">Magnet link</a>")
+            page.append("<a class=g href=\"${h(link(t))}\">Magnet link</a>")
             if (r.torrent != null) page.append("<a class=\"g s\" href=\"torrents/${t.id}.torrent\" download=\"${h(t.name)}.torrent\">.torrent</a>")
             if (r.proof != null) page.append("<a class=\"g s\" href=\"proof/${t.id}/SHA256SUMS\">File list</a><a class=\"g s\" href=\"proof/${t.id}/SHA256SUMS.minisig\">Signature</a>")
             page.append("<div class=h style=\"margin-top:10px\">${t.id}</div></section>")
@@ -87,7 +91,7 @@ object Exporter {
         val feed = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\"><channel><title>${x(title)}</title><link>${x(base.ifEmpty { "index.html" })}</link><description>${x(title)}</description><lastBuildDate>${date(System.currentTimeMillis())}</lastBuildDate>\n")
         sorted.forEach { r ->
             val t = r.t
-            feed.append("<item><title>${x(r.listing?.title?.ifBlank { null } ?: t.name)}</title><guid isPermaLink=\"false\">${t.id}</guid><pubDate>${date(t.createdAt)}</pubDate><link>${x(if (r.torrent != null && base.isNotEmpty()) base + "torrents/${t.id}.torrent" else t.magnet)}</link>")
+            feed.append("<item><title>${x(r.listing?.title?.ifBlank { null } ?: t.name)}</title><guid isPermaLink=\"false\">${t.id}</guid><pubDate>${date(t.createdAt)}</pubDate><link>${x(if (r.torrent != null && base.isNotEmpty()) base + "torrents/${t.id}.torrent" else link(t))}</link>")
             if (r.torrent != null && base.isNotEmpty()) feed.append("<enclosure url=\"${x(base)}torrents/${t.id}.torrent\" length=\"${r.torrent.size}\" type=\"application/x-bittorrent\"/>")
             feed.append("<description>${x((r.listing?.description?.ifBlank { null }?.let { Style.to(Markup.HTML, it) } ?: Fmt.bytes(t.totalSize)))}</description></item>\n")
         }

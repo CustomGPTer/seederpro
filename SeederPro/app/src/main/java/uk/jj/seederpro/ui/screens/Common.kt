@@ -41,6 +41,7 @@ import uk.jj.seederpro.engine.PathResolver
 import uk.jj.seederpro.ui.LocalAnim
 import uk.jj.seederpro.ui.LocalShared
 import uk.jj.seederpro.ui.components.TopBar
+import uk.jj.seederpro.engine.TorrentLinks
 import java.io.File
 
 const val SITE_HOME = "https://torusapps.com"
@@ -108,12 +109,12 @@ fun torrentUri(ctx: Context, rec: TorrentRecord): Uri {
 fun shareTorrent(ctx: Context, rec: TorrentRecord) {
     val uri = torrentUri(ctx, rec)
     val i = Intent(Intent.ACTION_SEND).setType("application/x-bittorrent").putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_TEXT, rec.magnet).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .putExtra(Intent.EXTRA_TEXT, TorrentLinks.shared(rec).link).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     ctx.startActivity(Intent.createChooser(i, "Share ${rec.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 fun shareMagnet(ctx: Context, rec: TorrentRecord) {
-    val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, rec.magnet)
+    val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, TorrentLinks.shared(rec).link)
     ctx.startActivity(Intent.createChooser(i, "Share magnet link").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 

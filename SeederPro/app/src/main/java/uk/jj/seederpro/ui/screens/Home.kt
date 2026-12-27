@@ -97,6 +97,7 @@ import uk.jj.seederpro.ui.components.SparkGraph
 import uk.jj.seederpro.ui.components.Stat
 import uk.jj.seederpro.ui.components.statusColor
 import uk.jj.seederpro.ui.theme.extra
+import uk.jj.seederpro.engine.TorrentLinks
 
 @Composable
 fun HomeScreen(nav: NavHostController) {
@@ -479,7 +480,7 @@ fun TorrentsScreen(nav: NavHostController) {
             AssistChip({ ids.filter { Store.torrent(it)?.state == SeedState.SEEDING }.forEach { Creation.pause(it) }; done("Paused") }, { Text("Pause") }, leadingIcon = { Icon(Icons.Rounded.Pause, null, Modifier.size(18.dp)) })
             AssistChip({ ids.filter { Store.torrent(it)?.state == SeedState.SEEDING }.forEach { Creation.stopSeeding(ctx, it) }; done("Stopped") }, { Text("Stop") }, leadingIcon = { Icon(Icons.Rounded.Stop, null, Modifier.size(18.dp)) })
             AssistChip({ tagging = true }, { Text("Tag") }, leadingIcon = { Icon(Icons.Rounded.Sell, null, Modifier.size(18.dp)) })
-            AssistChip({ copy(ctx, "Magnet links", ids.mapNotNull { Store.torrent(it)?.magnet }.joinToString("\n")); done("${ids.size} magnet links copied") }, { Text("Copy links") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)) })
+            AssistChip({ val l = ids.mapNotNull { Store.torrent(it) }.map { TorrentLinks.shared(it) }; copy(ctx, "Magnet links", l.joinToString("\n") { it.link }); done("${l.size} magnet links copied" + if (l.any { it.trimmed }) ", without your private tracker keys" else "") }, { Text("Copy links") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)) })
             AssistChip({ deleting = true }, { Text("Remove") }, leadingIcon = { Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp), tint = extra.bad) })
         } else {
             androidx.compose.material3.OutlinedTextField(v.query, { v.query = it }, placeholder = { Text("Search names and tags") }, singleLine = true, shape = CircleShape, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp).onFocusChanged { typing = it.isFocused },
