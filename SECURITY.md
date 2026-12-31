@@ -1,6 +1,6 @@
 # Seeder Pro security notes
 
-These notes describe Seeder Pro 1.0.2: what it protects, how, and what it can't protect.
+These notes describe Seeder Pro 1.0.3: what it protects, how, and what it can't protect.
 
 ## The library
 

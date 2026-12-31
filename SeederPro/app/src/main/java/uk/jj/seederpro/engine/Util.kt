@@ -128,8 +128,12 @@ object PathResolver {
         return "${files.size}:${files.sumOf { it.length() }}:${files.maxOfOrNull { it.lastModified() } ?: 0}"
     }
 
+    /** What's in a folder. Null when Android won't say, which it only does for folders picked with its own picker, not ones another app shares. */
+    private fun inside(dir: DocumentFile): List<DocumentFile>? = try { dir.listFiles().toList() } catch (_: UnsupportedOperationException) { null }
+
+    /** Anything that isn't plainly a folder is a file: apps often share a file without saying what type it is. */
     fun docSize(ctx: Context, doc: DocumentFile, exclude: List<String> = emptyList()): Long =
-        if (doc.isFile) doc.length() else doc.listFiles().filter { !Excludes.matches(it.name.orEmpty(), exclude) }.sumOf { docSize(ctx, it, exclude) }
+        if (!doc.isDirectory) doc.length() else inside(doc).orEmpty().filter { !Excludes.matches(it.name.orEmpty(), exclude) }.sumOf { docSize(ctx, it, exclude) }
 
     /** Copies a picked file or folder into app storage. Reports progress 0..1. */
     fun copyIn(ctx: Context, doc: DocumentFile, destParent: File, exclude: List<String> = emptyList(), onProgress: (Float) -> Unit): File {
@@ -145,8 +149,9 @@ object PathResolver {
                 while (target.exists()) target = File(into, "$base ($n)$ext").also { n++ }
             }
             if (d.isDirectory) {
+                val items = inside(d) ?: error("Android won't let Seeder Pro open a folder shared from another app. Go back, choose \"A folder\" and pick it there.")
                 target.mkdirs()
-                d.listFiles().filter { !Excludes.matches(it.name.orEmpty(), exclude) }.forEach { copy(it, target) }
+                items.filter { !Excludes.matches(it.name.orEmpty(), exclude) }.forEach { copy(it, target) }
             } else {
                 ctx.contentResolver.openInputStream(d.uri)!!.use { input ->
                     target.outputStream().use { out ->
