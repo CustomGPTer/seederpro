@@ -1,10 +1,8 @@
-## Seeder Pro 1.0.2
+## Seeder Pro 1.0.3
 
-- **Security and privacy strengthened** following our own security audit.
-- **Private tracker keys:** your key is left out of shared links, QR codes, listings, exports and release pages. For a private torrent, others get it from the tracker's own site.
-- **Secure trackers:** https trackers are supported and checked against the certificates Android trusts.
-- **Easier to find:** every tracker in a torrent is told about it, so more people can find you. That includes the torrents already in your library.
-- **Safe to stop** counts more carefully, leaving this phone out however many internet addresses it has.
+- **Sharing from other apps:** sending a file to Seeder Pro no longer closes it when the other app doesn't say what type of file it is.
+- **Shared folders** no longer close Seeder Pro. It explains how to add the folder instead.
+- **Private tracker keys:** If you've shared a private tracker link before, you can reset your key on the tracker's site.
 
 Installs over the earlier version and keeps your library, lock and settings.
 
