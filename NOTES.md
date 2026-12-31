@@ -1,8 +1,8 @@
-## Seeder Pro 1.0.3
+## Seeder Pro 1.0.4
 
-- **Sharing from other apps:** sending a file to Seeder Pro no longer closes it when the other app doesn't say what type of file it is.
-- **Shared folders** no longer close Seeder Pro. It explains how to add the folder instead.
-- **Private tracker keys:** If you've shared a private tracker link before, you can reset your key on the tracker's site.
+- **Sharing from other apps:** a file you share while Seeder Pro is already open is no longer lost.
+- **Private tracker keys:** your key is now also left out of the .torrent sent to a listing site, and out of links in listings written with earlier versions. If you've published one on the Internet Archive or another site, reset your key on the tracker's site.
+- **Check again** now really checks files that didn't match a .torrent, and no tracker is told about them until they match.
 
 Installs over the earlier version and keeps your library, lock and settings.
 
