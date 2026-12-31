@@ -99,10 +99,11 @@ fun removeFailed(ctx: Context, uri: Uri, opened: Boolean) {
     }
 }
 
-fun torrentUri(ctx: Context, rec: TorrentRecord): Uri {
+fun torrentUri(ctx: Context, rec: TorrentRecord, public: Boolean = false): Uri {
     val share = File(ctx.cacheDir, "share").apply { mkdirs() }
     val f = File(share, shortName(PathResolver.safeName(rec.name), 200) + ".torrent")
-    f.writeBytes(Store.torrentBytes(rec.id) ?: ByteArray(0))
+    val b = Store.torrentBytes(rec.id) ?: ByteArray(0)
+    f.writeBytes(if (public) TorrentLinks.publicCopy(b) else b)
     return FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
 }
 

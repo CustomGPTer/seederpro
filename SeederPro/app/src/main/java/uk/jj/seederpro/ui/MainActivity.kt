@@ -94,6 +94,8 @@ object Pending {
 val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalAnim = compositionLocalOf<AnimatedVisibilityScope?> { null }
 val LocalSnack = compositionLocalOf { SnackbarHostState() }
+/** Whether the app's own pages are in front. The lock fades in over them, and what's shared then has to wait behind it. */
+val LocalFront = compositionLocalOf { true }
 
 class MainActivity : FragmentActivity() {
     companion object { @Volatile var visible = false }
@@ -118,9 +120,10 @@ class MainActivity : FragmentActivity() {
             val calm = if (phase == Phase.READY) st.settings.reduceMotion else Flags.reduceMotion(this)
             SeederTheme(theme) {
                 var splash by rememberSaveable { mutableStateOf(true) }
-                androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                val page = when { splash -> 0; phase == Phase.FAILED -> 5; lockOn && (locked || phase != Phase.READY) -> 1; phase != Phase.READY -> 4; !st.settings.onboarded -> 2; else -> 3 }
+                CompositionLocalProvider(LocalFront provides (page == 3)) { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                     AnimatedContent(
-                        targetState = when { splash -> 0; phase == Phase.FAILED -> 5; lockOn && (locked || phase != Phase.READY) -> 1; phase != Phase.READY -> 4; !st.settings.onboarded -> 2; else -> 3 },
+                        targetState = page,
                         transitionSpec = { (fadeIn(tween(420)) + scaleIn(initialScale = 0.98f)).togetherWith(fadeOut(tween(260))) },
                         label = "root",
                     ) { s ->
@@ -133,7 +136,7 @@ class MainActivity : FragmentActivity() {
                             else -> AppRoot()
                         }
                     }
-                }
+                } }
             }
         }
     }
@@ -193,9 +196,12 @@ fun AppRoot(start: String = "home") {
     val scope = rememberCoroutineScope()
 
     val pendingOpen = Pending.open
-    LaunchedEffect(pendingOpen) {
+    val front = LocalFront.current
+    LaunchedEffect(pendingOpen, front) {
+        if (!front) return@LaunchedEffect
         when (pendingOpen) {
-            "create" -> nav.navigate("create") { launchSingleTop = true }
+            // an open Create page takes it from there; opening it again would start that page afresh and lose the file
+            "create" -> if (nav.currentDestination?.route != "create") nav.navigate("create") { launchSingleTop = true }
             "publish" -> nav.navigate("publish") { launchSingleTop = true }
             "torrents" -> nav.navigate("torrents") { launchSingleTop = true }
             "making" -> nav.navigate("making") { launchSingleTop = true }

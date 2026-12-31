@@ -228,6 +228,14 @@ object TorrentEngine {
 
     fun problem(id: String, text: String) = _problems.update { it + (id to text) }
 
+    /** Carries on. Files that didn't match the last time are checked again first. */
+    private fun goOn(h: TorrentHandle, id: String, stopped: Boolean, run: Boolean) {
+        if (stopped && Store.torrent(id)?.needsCheck == true && runCatching { !h.status().state().name.contains("CHECKING") }.getOrDefault(false)) {
+            h.forceRecheck(); h.setFlags(TorrentFlags.STOP_WHEN_READY) // in this order, or it would stop before the check
+        }
+        if (run) h.resume()
+    }
+
     private fun addInternal(rec: TorrentRecord) {
         val sm = session ?: return
         if (rec.sealed) return // decrypted first, then added
@@ -239,7 +247,8 @@ object TorrentEngine {
             val p = TorrentLinks.params(bytes)
             // Torrents made here skip the slow full check (pieces are verified as they are sent).
             // Torrents made elsewhere are fully checked first, in upload-only mode so nothing is ever downloaded.
-            var flags = if (rec.needsCheck) TorrentFlags.UPLOAD_MODE else TorrentFlags.SEED_MODE
+            // Those stop as soon as the check is done, so no tracker hears about files that turn out not to match.
+            var flags = if (rec.needsCheck) TorrentFlags.UPLOAD_MODE.or_(TorrentFlags.STOP_WHEN_READY) else TorrentFlags.SEED_MODE
             if (rec.superSeed) flags = flags.or_(TorrentFlags.SUPER_SEEDING)
             addedAt[rec.id] = System.currentTimeMillis()
             p.savePath = File(rec.savePath).absolutePath
@@ -260,7 +269,7 @@ object TorrentEngine {
     private val wantRunning = ConcurrentHashMap<String, Boolean>()
 
     fun pause(id: String) { wantRunning[id] = false; handle(id)?.pause(); turns.remove(id) }
-    fun resume(id: String) { wantRunning[id] = true; if (id !in queued && id !in resting) handle(id)?.resume() }
+    fun resume(id: String) { val stopped = wantRunning.put(id, true) == false; handle(id)?.let { goOn(it, id, stopped, id !in queued && id !in resting) } }
 
     // ---- turns and seeding times ----
 
@@ -471,6 +480,7 @@ object TorrentEngine {
         if (p >= 0.9999f) {
             Store.editTorrent(id) { it.copy(needsCheck = false) }
             _problems.update { it - id }
+            if (wantRunning[id] != false && id !in queued && id !in resting) h.resume()
         } else {
             _problems.update { it + (id to "Only ${(p * 100).toInt()}% of the files match this torrent. Pick the folder with the exact files, or remove it.") }
             wantRunning[id] = false

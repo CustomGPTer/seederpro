@@ -393,7 +393,7 @@ fun AssistedBrowserScreen(nav: NavHostController, subId: String) {
                 val wantsImage = accept.any { it.startsWith("image") || it.contains(".jpg") || it.contains(".png") }
                 if (wantsImage && listing?.images?.isNotEmpty() == true) {
                     listing.images.mapIndexedNotNull { n, i -> Store.image(i)?.let { b -> sharedFile(ctx, "image-${n + 1}." + if (b.size > 1 && b[0] == 0x89.toByte()) "png" else "jpg", b) } }.toTypedArray()
-                } else t?.let { arrayOf(torrentUri(ctx, it)) }
+                } else t?.let { arrayOf(torrentUri(ctx, it, public = true)) }
             }, modifier = Modifier.fillMaxSize())
             error?.let { e ->
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

@@ -88,8 +88,9 @@ object Templates {
     }
 
     fun effective(l: Listing, siteId: String): Triple<String, String, Category> {
-        val o = l.overrides[siteId]
-        return Triple(o?.title ?: l.title, o?.description ?: l.description, o?.category ?: l.category)
+        val o = l.overrides[siteId]; val text = o?.description ?: l.description
+        // descriptions written by earlier versions can hold a link with a private tracker key in it
+        return Triple(o?.title ?: l.title, Store.torrent(l.torrentId)?.let { TorrentLinks.clean(text, it) } ?: text, o?.category ?: l.category)
     }
 }
 
@@ -239,7 +240,8 @@ object Publisher {
             "movies" -> "opensource_movies"; "audio" -> "opensource_audio"; "texts" -> "opensource"
             "image" -> "opensource_image"; "software" -> "open_source_software"; else -> "opensource_media"
         }
-        val file = Store.torrentBytes(t.id) ?: return mark(sub.id, SubStatus.FAILED, msg = "The saved .torrent is missing.")
+        // archive.org shows this file to everyone, so it never holds a private tracker key
+        val file = Store.torrentBytes(t.id)?.let(TorrentLinks::publicCopy) ?: return mark(sub.id, SubStatus.FAILED, msg = "The saved .torrent is missing.")
         val code = runCatching {
             val url = URL("https://s3.us.archive.org/$ident/${URLEncoder.encode(t.name.take(80), "UTF-8").replace("+", "%20")}.torrent")
             (url.openConnection() as HttpURLConnection).run {

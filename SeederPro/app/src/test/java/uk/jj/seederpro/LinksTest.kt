@@ -8,6 +8,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.libtorrent4j.TorrentFlags
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import uk.jj.seederpro.data.*
@@ -84,6 +85,18 @@ class LinksTest {
         }
     }
 
+    /** A torrent made elsewhere, with files that don't match it: it says so, no tracker hears of it, and it carries on once the right files are back. */
+    @Test fun theWrongFilesAreNeverAnnounced() = Server(0).use { a ->
+        val f = file(); val right = f.readBytes(); val m = TorrentCreator.create(f, TorrentCreator.Options(listOf("${a.url}/announce"), privateTorrent = true)); val r = record(m, f, true).copy(fingerprint = "", needsCheck = true); f.writeBytes(Random(9).nextBytes(700_000))
+        Store.testing(AppState(torrents = listOf(r))); Store.putTorrent(r.id, m.bytes)
+        fun refused() = until { "match" in TorrentEngine.problems.value[r.id].orEmpty() && TorrentEngine.handle(r.id)?.status()?.flags()?.and_(TorrentFlags.PAUSED)?.non_zero() == true }
+        TorrentEngine.start(settings); TorrentEngine.seed(r); assertTrue("first check", refused())
+        repeat(2) { TorrentEngine.clearProblem(r.id); TorrentEngine.resume(r.id); assertTrue("check again $it", refused()) }
+        Thread.sleep(1500); assertTrue("asked=${a.asked}", a.asked.isEmpty()); assertTrue("still to be checked", Store.torrent(r.id)!!.needsCheck)
+        f.writeBytes(right); TorrentEngine.clearProblem(r.id); TorrentEngine.resume(r.id)
+        assertTrue("told once it matches", until { a.asked.any { "left=0" in it } }); assertTrue("problems ${TorrentEngine.problems.value}", TorrentEngine.problems.value.isEmpty()); assertFalse("checked", Store.torrent(r.id)!!.needsCheck); assertTrue("state ${TorrentEngine.handle(r.id)!!.status().state()}", TorrentEngine.handle(r.id)!!.status().isSeeding)
+    }
+
     @Test fun torrentsWithoutTrackersStillStart() {
         val f = file(); val r = TorrentCreator.create(f, TorrentCreator.Options(emptyList(), dhtOnly = true))
         Store.testing(AppState(torrents = listOf(record(r, f)))); Store.putTorrent(r.id, r.bytes)
@@ -116,5 +129,18 @@ class LinksTest {
         ZipInputStream(ByteArrayInputStream(z.toByteArray())).use { i -> while (true) { val e = i.nextEntry ?: break; val b = i.readBytes(); assertFalse(e.name, key in b.toString(Charsets.ISO_8859_1)); if (e.name.endsWith(".torrent")) { assertEquals(r.id, TorrentCreator.inspect(b).id); assertEquals(listOf("udp://open.example:80/announce"), TrackerDoctor.trackersIn(b)) } } }
         // the user's own copy still has it, because the tracker needs it
         assertTrue(t in TrackerDoctor.trackersIn(Store.torrentBytes(r.id)!!)); assertTrue(t in TorrentLinks.params(r.bytes).trackers)
+    }
+
+    @Test fun listingSitesNeverGetAKey() {
+        for (private in listOf(false, true)) {
+            val f = file(); val open = "udp://open.example:80/announce"; val k = if (private) "a1b2c3" else key; val t = "https://t.example/$k/announce"
+            val r = TorrentCreator.create(f, TorrentCreator.Options(listOf(t, open), privateTorrent = private)); val rec = record(r, f, private); Store.testing(AppState(torrents = listOf(rec))); Store.putTorrent(r.id, r.bytes); assertTrue(k in rec.magnet)
+            // a description saved by an earlier version already has the key in it
+            val old = Listing(rec.id, "T", "Get it here: ${rec.magnet}\nThanks", overrides = mapOf("nyaa" to SiteOverride(description = "Link ${rec.magnet}")))
+            for (s in listOf("archive", "nyaa")) { val d = Templates.effective(old, s).second; assertFalse(k in d); assertTrue("open.example" in d) }
+            val c = org.robolectric.RuntimeEnvironment.getApplication(); fun sent(public: Boolean) = c.contentResolver.openInputStream(uk.jj.seederpro.ui.screens.torrentUri(c, rec, public))!!.use { it.readBytes() }
+            assertFalse(k in String(sent(true), Charsets.ISO_8859_1)); assertEquals(r.id, TorrentCreator.inspect(sent(true)).id); assertEquals(listOf(open), TrackerDoctor.trackersIn(sent(true)))
+            assertArrayEquals("the user's own copy is untouched", r.bytes, sent(false))
+        }
     }
 }

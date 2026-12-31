@@ -1,6 +1,6 @@
 # Seeder Pro security notes
 
-These notes describe Seeder Pro 1.0.3: what it protects, how, and what it can't protect.
+These notes describe Seeder Pro 1.0.4: what it protects, how, and what it can't protect.
 
 ## The library
 
@@ -32,9 +32,9 @@ New torrents don't contain the app's name or the time unless you switch that on.
 ## Network
 
 - BitTorrent is public. People sharing a torrent with you, its trackers and the DHT can see the internet address you use. Seeder Pro doesn't make you anonymous. A VPN changes the address they see.
-- **Trackers** in a torrent are each told about it, so people can find you. They see your internet address and which torrent it is. Private torrents are only announced to their own trackers, never on the DHT.
+- **Trackers** in a torrent are each told about it, so people can find you. They see your internet address and which torrent it is. A torrent made elsewhere is only announced once your files have been checked against it. Private torrents are only announced to their own trackers, never on the DHT.
 - **Secure trackers** (`https://`) are checked against the certificate authorities Android trusts. The check can't be switched off, and a tracker that fails it is refused.
-- **Your private tracker key stays with you.** Private trackers put a member's own key in their address. Magnet links, QR codes, listings, exports and the release page leave those addresses out. The .torrent file you save or share yourself still holds the key, because the tracker needs it, and Seeder Pro says so. Encrypted backups hold it too, so restored torrents can seed.
+- **Your private tracker key stays with you.** Private trackers put a member's own key in their address. Magnet links, QR codes, listings, exports, the release page and the .torrent sent to a listing site leave those addresses out. The .torrent file you save or share yourself still holds the key, because the tracker needs it, and Seeder Pro says so. Encrypted backups hold it too, so restored torrents can seed.
 - **Seed only when a VPN is on** binds the app's connections to the VPN's network. If the VPN drops, they fail instead of going another way. How a VPN treats your traffic is up to its provider.
 - **Handing over to a computer** works over HTTPS only. A certificate the computer made itself has to be confirmed by its fingerprint once, and from then on only that exact one is accepted.
 - **Assisted publishing** opens the site's real page in a WebView with third-party cookies off and common advert and tracking hosts blocked. A saved login is only filled in on that site's own address.

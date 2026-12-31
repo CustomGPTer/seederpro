@@ -67,6 +67,9 @@ object TorrentLinks {
 
     fun shared(t: TorrentRecord): Shared = shared(t.magnet, t.privateTorrent)
 
+    /** [text] with this torrent's own link, wherever it was put in before, swapped for the one that's safe to share. */
+    fun clean(text: String, t: TorrentRecord): String = if (t.magnet.isEmpty() || t.magnet !in text) text else text.replace(t.magnet, shared(t).link)
+
     /**
      * Private trackers put a member's own key in their address, and anyone holding it can act as that member. A link
      * keeps only trackers with no room for one. For a [private] torrent that means a bare address and nothing more.
@@ -94,7 +97,8 @@ object TorrentLinks {
 
     /** A .torrent for a public page: the same torrent, without any tracker address that holds a personal key. */
     fun publicCopy(torrent: ByteArray): ByteArray {
-        val all = TrackerDoctor.trackersIn(torrent); val ok = all.filter { safe(it) }
+        val private = runCatching { TorrentCreator.inspect(torrent).privateTorrent }.getOrDefault(true)
+        val all = TrackerDoctor.trackersIn(torrent); val ok = all.filter { safe(it, private) }
         return if (ok.size == all.size) torrent else TrackerDoctor.withTrackers(torrent, ok)
     }
 }

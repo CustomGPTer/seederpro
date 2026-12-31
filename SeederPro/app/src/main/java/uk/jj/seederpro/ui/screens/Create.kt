@@ -88,6 +88,7 @@ import uk.jj.seederpro.engine.Scan
 import uk.jj.seederpro.engine.Source
 import uk.jj.seederpro.engine.TorrentCreator
 import uk.jj.seederpro.engine.Trackers
+import uk.jj.seederpro.ui.LocalFront
 import uk.jj.seederpro.ui.LocalSnack
 import uk.jj.seederpro.ui.Pending
 import uk.jj.seederpro.ui.components.Banner
@@ -142,7 +143,8 @@ fun CreateScreen(nav: NavHostController) {
                 if (many!!.isEmpty()) { many = null; source = null; snack.showSnackbar("There's nothing in that folder to share."); return@launch }
             }
             step = 1
-            size = withContext(Dispatchers.IO) { src.docs.sumOf { PathResolver.docSize(ctx, it, s.neverInclude) } }
+            val n = withContext(Dispatchers.IO) { src.docs.sumOf { PathResolver.docSize(ctx, it, s.neverInclude) } }
+            if (source === src) size = n
         }
     }
 
@@ -168,8 +170,14 @@ fun CreateScreen(nav: NavHostController) {
     val pickTorrent = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> u?.let(::gotTorrent) }
 
     val shareTick = Pending.tick.intValue
-    LaunchedEffect(shareTick) {
-        if (Pending.shared.isNotEmpty()) { val src = Source.files(ctx, Pending.shared); Pending.shared = emptyList(); if (src.docs.isNotEmpty()) begin(src, false) }
+    val front = LocalFront.current
+    LaunchedEffect(shareTick, front, working == null) {
+        if (!front || working != null) return@LaunchedEffect // it waits behind the lock, or until this page has finished what it's doing
+        if (Pending.shared.isNotEmpty()) {
+            val src = Source.files(ctx, Pending.shared); Pending.shared = emptyList()
+            // a new torrent, so nothing chosen for the one before carries over
+            if (src.docs.isNotEmpty()) { options = Creation.defaults(); listing = false; askClean = false; begin(src, false) }
+        }
         Pending.torrent?.let { u -> Pending.torrent = null; gotTorrent(u) }
     }
 
